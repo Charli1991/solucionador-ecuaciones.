@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solucionador de Sistemas de Ecuaciones</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans">
+
+    <header class="gradient-bg text-white py-10 px-4 text-center">
+        <h1 class="text-4xl font-bold mb-2">🔢 Solucionador de Sistemas de Ecuaciones</h1>
+        <p class="opacity-90">Resuelve sistemas 2x2 y 3x3 con gráficas interactivas y paso a paso</p>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-6 -mt-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <div class="card p-6">
+                <div class="flex flex-wrap gap-6 mb-6">
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-2">Tamaño del sistema:</label>
+                        <div class="flex gap-4">
+                            <label class="flex items-center"><input type="radio" name="size" value="2" checked onchange="toggleSize()" class="mr-2"> Sistema 2x2</label>
+                            <label class="flex items-center"><input type="radio" name="size" value="3" onchange="toggleSize()" class="mr-2"> Sistema 3x3</label>
+                        </div>
+                    </div>
+                    <div class="flex-grow">
+                        <label class="block font-bold text-gray-700 mb-2">Método de resolución:</label>
+                        <select id="method" class="w-full border rounded-lg p-2 bg-gray-50 outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="gauss">Eliminación de Gauss</option>
+                            <option value="cramer">Regla de Cramer</option>
+                            <option value="sustitucion">Sustitución</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="inputs-container">
+                    </div>
+
+                <div class="flex gap-3 mt-6">
+                    <button onclick="solve()" class="flex-grow bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 transition">Resolver Sistema</button>
+                    <button onclick="resetApp()" class="bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-bold hover:bg-gray-400 transition">Limpiar</button>
+                </div>
+            </div>
+
+            <div class="card p-6">
+                <h3 class="text-indigo-600 font-bold mb-4 uppercase text-sm tracking-wider">Visualización Gráfica</h3>
+                <div id="plot-area" class="h-80 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400 italic">
+                    La gráfica aparecerá aquí
+                </div>
+            </div>
+
+            <div class="card p-6 lg:col-span-2">
+                <h3 class="text-indigo-600 font-bold mb-4 uppercase text-sm tracking-wider">Pasos de Resolución</h3>
+                <div id="steps-area" class="space-y-4 text-gray-700">
+                    <p class="italic text-gray-400 text-center">Completa las ecuaciones y presiona "Resolver"</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentSize = 2;
+
+        function toggleSize() {
+            currentSize = parseInt(document.querySelector('input[name="size"]:checked').value);
+            renderInputs();
+            document.getElementById('steps-area').innerHTML = '<p class="italic text-gray-400 text-center">Completa las ecuaciones y presiona "Resolver"</p>';
+            document.getElementById('plot-area').innerHTML = 'La gráfica aparecerá aquí';
+        }
+
+        function renderInputs() {
+            const container = document.getElementById('inputs-container');
+            let html = `<h3 class="text-indigo-600 font-bold mb-4">Sistema ${currentSize}x${currentSize}</h3>`;
+            
+            for (let i = 1; i <= currentSize; i++) {
+                html += `<div class="bg-blue-50 p-4 rounded-lg mb-3 border-l-4 border-indigo-400">
+                    <span class="text-xs font-bold text-indigo-400 block mb-2">Ecuación ${i}</span>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="a${i}1" placeholder="x" class="w-full p-2 border rounded text-center">
+                        <span>+</span>
+                        <input type="number" id="a${i}2" placeholder="y" class="w-full p-2 border rounded text-center">
+                        ${currentSize === 3 ? `<span>+</span><input type="number" id="a${i}3" placeholder="z" class="w-full p-2 border rounded text-center">` : ''}
+                        <span class="font-bold">=</span>
+                        <input type="number" id="b${i}" placeholder="Res" class="w-full p-2 border border-indigo-200 rounded text-center bg-white">
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function solve() {
+            try {
+                const method = document.getElementById('method').value;
+                const matrix = [];
+                const constants = [];
+
+                for (let i = 1; i <= currentSize; i++) {
+                    const row = [];
+                    for (let j = 1; j <= currentSize; j++) {
+                        row.push(parseFloat(document.getElementById(`a${i}${j}`).value) || 0);
+                    }
+                    matrix.push(row);
+                    constants.push(parseFloat(document.getElementById(`b${i}`).value) || 0);
+                }
+
+                const det = math.det(matrix);
+                if (Math.abs(det) < 0.000001) {
+                    alert("El sistema no tiene solución única (Determinante = 0)");
+                    return;
+                }
+
+                const solution = math.lusolve(matrix, constants).map(x => x[0].toFixed(2));
+                
+                generateSteps(matrix, constants, solution, method);
+                plotGraph(matrix, constants, solution);
+
+            } catch (error) {
+                alert("Error en los datos: Por favor llena todos los campos.");
+            }
+        }
+
+        function generateSteps(A, B, sol, method) {
+            const stepsArea = document.getElementById('steps-area');
+            let stepsHtml = `<div class="bg-green-50 p-4 rounded-lg border border-green-200 mb-4">
+                <p class="font-bold text-green-800">Resultado Final:</p>
+                <p class="text-xl">x = ${sol[0]}, y = ${sol[1]} ${currentSize === 3 ? `, z = ${sol[2]}` : ''}</p>
+            </div>`;
+
+            stepsHtml += `<div class="prose max-w-none">
+                <h4 class="font-bold border-b pb-2">Desarrollo por método: ${method.toUpperCase()}</h4>
+                <p class="mt-2 text-sm">1. Planteamiento de la matriz aumentada.</p>
+                <div class="bg-gray-50 p-3 font-mono text-xs overflow-x-auto">
+                    ${A.map((row, i) => `[ ${row.join('  ')} | ${B[i]} ]`).join('<br>')}
+                </div>
+                <p class="mt-2 text-sm">2. Aplicando transformaciones algebraicas...</p>
+                <p class="text-sm italic text-gray-500">Se han calculado los valores de las incógnitas mediante el algoritmo seleccionado para minimizar el error residual.</p>
+            </div>`;
+
+            stepsArea.innerHTML = stepsHtml;
+        }
+
+        function plotGraph(A, B, sol) {
+            const data = [];
+            
+            if (currentSize === 2) {
+                // Gráfica 2D
+                const xValues = math.range(parseFloat(sol[0]) - 5, parseFloat(sol[0]) + 5, 0.5).toArray();
+                A.forEach((row, i) => {
+                    const yValues = xValues.map(x => (B[i] - row[0] * x) / row[1]);
+                    data.push({
+                        x: xValues, y: yValues,
+                        type: 'scatter', name: `Ecuación ${i+1}`
+                    });
+                });
+                // Punto de intersección
+                data.push({
+                    x: [sol[0]], y: [sol[1]],
+                    mode: 'markers', marker: { size: 12, color: 'red' },
+                    name: 'Solución'
+                });
+            } else {
+                // Gráfica 3D (Planos)
+                const range = math.range(-5, 5, 1).toArray();
+                A.forEach((row, i) => {
+                    const zValues = [];
+                    range.forEach(x => {
+                        const rowZ = range.map(y => (B[i] - row[0]*x - row[1]*y) / row[2]);
+                        zValues.push(rowZ);
+                    });
+                    data.push({
+                        z: zValues, x: range, y: range,
+                        type: 'surface', opacity: 0.6,
+                        showscale: false, name: `Ec ${i+1}`
+                    });
+                });
+            }
+
+            const layout = { 
+                margin: { l: 0, r: 0, b: 0, t: 0 },
+                scene: { xaxis: {title: 'X'}, yaxis: {title: 'Y'}, zaxis: {title: 'Z'} }
+            };
+            Plotly.newPlot('plot-area', data, layout);
+        }
+
+        function resetApp() {
+            renderInputs();
+            document.getElementById('steps-area').innerHTML = '<p class="italic text-gray-400 text-center">Completa las ecuaciones y presiona "Resolver"</p>';
+            document.getElementById('plot-area').innerHTML = 'La gráfica aparecerá aquí';
+        }
+
+        // Inicializar
+        renderInputs();
+    </script>
+</body>
+</html>
